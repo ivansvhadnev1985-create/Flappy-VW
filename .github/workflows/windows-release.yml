@@ -1,0 +1,33 @@
+name: Publish Windows build
+
+on:
+  push:
+    tags:
+      - 'windows-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      ELECTRON_VERSION: 45.7.0
+      ELECTRON_SHA256: 911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify Windows archive
+        run: |
+          runtime="electron-v${ELECTRON_VERSION}-win32-x64.zip"
+          curl --fail --location --retry 3 --output "$runtime" "https://github.com/electron/electron/releases/download/v${ELECTRON_VERSION}/$runtime"
+          python3 desktop/build_windows.py "$runtime" Flappy-VW-Windows-11-x64.zip "$ELECTRON_SHA256"
+          unzip -tq Flappy-VW-Windows-11-x64.zip
+      - name: Publish Windows release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --latest=false --title "Flappy VW для Windows 11" --notes "Распакуйте ZIP и запустите Flappy VW.exe."
+          fi
+          gh release upload "$GITHUB_REF_NAME" Flappy-VW-Windows-11-x64.zip --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false
