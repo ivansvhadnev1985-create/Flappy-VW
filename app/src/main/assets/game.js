@@ -1,0 +1,286 @@
+'use strict';
+
+const canvas = document.querySelector('#scene');
+const ctx = canvas.getContext('2d');
+const game = document.querySelector('#game');
+const panel = document.querySelector('#panel');
+const title = document.querySelector('#title');
+const subtitle = document.querySelector('#subtitle');
+const scoreLabel = document.querySelector('#score');
+const recordLabel = document.querySelector('#record');
+const hud = document.querySelector('#hud');
+const action = document.querySelector('#action');
+const menu = document.querySelector('#menu');
+const car = new Image();
+car.src = 'car.webp';
+
+const width = 400;
+const carX = 105;
+const gateWidth = 64;
+const maxDifficultyScore = 30;
+const recordKey = 'flappy-vw-record';
+let best = 0;
+try { best = Math.max(0, Number(localStorage.getItem(recordKey)) || 0); } catch {}
+let height = 800;
+let state = 'menu';
+let y = height / 2;
+let velocity = 0;
+let distance = 0;
+let score = 0;
+let gates = [];
+let previousTime;
+let clock = 0;
+let endedAt = 0;
+
+function resize() {
+    const rect = canvas.getBoundingClientRect();
+    const oldHeight = height;
+    height = width * rect.height / Math.max(1, rect.width);
+    const scale = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.round(rect.width * scale));
+    canvas.height = Math.max(1, Math.round(rect.height * scale));
+    y *= height / oldHeight;
+    for (const gate of gates) gate.center *= height / oldHeight;
+}
+new ResizeObserver(resize).observe(game);
+resize();
+
+function show(next) {
+    state = next;
+    panel.hidden = next === 'playing';
+    hud.hidden = next !== 'playing';
+    menu.hidden = next === 'menu';
+    recordLabel.textContent = best;
+    if (next === 'menu') {
+        title.innerHTML = 'Flappy <em>VW</em>';
+        subtitle.textContent = 'Коснись экрана, чтобы взлететь. Лети между башнями.';
+        action.innerHTML = 'Играть <span aria-hidden="true">→</span>';
+    } else if (next === 'paused') {
+        title.textContent = 'Пауза';
+        subtitle.textContent = 'Счёт: ' + score;
+        action.textContent = 'Продолжить';
+    } else if (next === 'over') {
+        title.textContent = 'Заезд окончен';
+        subtitle.textContent = 'Счёт: ' + score;
+        action.textContent = 'Играть снова';
+        endedAt = performance.now();
+    }
+}
+
+function difficulty() {
+    return Math.min(score, maxDifficultyScore) / maxDifficultyScore;
+}
+
+function addGate(x) {
+    const previous = gates[gates.length - 1]?.center ?? height * 0.53;
+    const center = Math.min(height * 0.72, Math.max(height * 0.28,
+        previous + (Math.random() - 0.5) * Math.min(height * 0.34, 185)));
+    const opening = 209 - 75 * difficulty();
+    gates.push({ x, center, opening, passed: false });
+}
+
+function start() {
+    y = height * 0.51;
+    velocity = -220;
+    score = 0;
+    scoreLabel.textContent = score;
+    distance = 0;
+    gates = [];
+    addGate(width + 36);
+    show('playing');
+}
+
+function pause() {
+    if (state === 'playing') show('paused');
+}
+window.pauseGame = pause;
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.querySelector('#pause').addEventListener('click', pause);
+menu.addEventListener('click', () => show('menu'));
+action.addEventListener('click', () => {
+    if (state === 'paused') show('playing');
+    else if (state !== 'over' || performance.now() - endedAt > 250) start();
+});
+canvas.addEventListener('pointerdown', event => {
+    if (event.isPrimary && event.button === 0 && state === 'playing') velocity = -322;
+});
+document.addEventListener('keydown', event => {
+    if (event.target instanceof HTMLButtonElement || event.repeat) return;
+    if (event.code === 'Space' && state === 'playing') {
+        event.preventDefault();
+        velocity = -322;
+    }
+    if (event.code === 'Escape') pause();
+});
+
+function halfOpening(gate) {
+    return Math.min(height * 0.48, gate.opening) / 2;
+}
+
+function update(dt) {
+    const speed = 140 + 110 * difficulty();
+    distance += speed * dt;
+    velocity = Math.min(570, velocity + 820 * dt);
+    y += velocity * dt;
+    if (y < 19 || y > height - 19) {
+        show('over');
+        return;
+    }
+    for (const gate of gates) {
+        const halfGap = halfOpening(gate);
+        gate.x -= speed * dt;
+        if (gate.x < carX + 30 && gate.x + gateWidth > carX - 30 &&
+            (y - 19 < gate.center - halfGap || y + 19 > gate.center + halfGap)) {
+            show('over');
+            return;
+        }
+        if (!gate.passed && gate.x + gateWidth < carX - 30) {
+            gate.passed = true;
+            score += 1;
+            scoreLabel.textContent = score;
+            if (score > best) {
+                best = score;
+                try { localStorage.setItem(recordKey, String(best)); } catch {}
+            }
+        }
+    }
+    if (gates[0].x < -gateWidth - 10) gates.shift();
+    const last = gates[gates.length - 1];
+    const spacing = 237 - 32 * difficulty();
+    if (last.x + spacing < width + 50) addGate(last.x + spacing);
+}
+
+function rect(x, yy, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, yy, w, h);
+}
+
+function city(scroll) {
+    const sky = ctx.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, '#080d1a');
+    sky.addColorStop(.58, '#232741');
+    sky.addColorStop(.83, '#50394c');
+    sky.addColorStop(1, '#101725');
+    rect(0, 0, width, height, sky);
+
+    for (let i = 0; i < 53; i++) {
+        const x = (i * 73.11) % width;
+        const yy = ((i * 31.7) % 211) * height / 620;
+        rect(x, yy, i % 8 === 0 ? 2 : 1, 1, i % 3 ? '#7886aa55' : '#c9d1e8aa');
+    }
+    const glow = ctx.createRadialGradient(295, height * .21, 12, 295, height * .21, 66);
+    glow.addColorStop(0, '#ffd9a23c');
+    glow.addColorStop(1, '#ffd9a200');
+    rect(229, height * .21 - 66, 132, 132, glow);
+    ctx.beginPath();
+    ctx.arc(295, height * .21, 19, 0, 2 * Math.PI);
+    ctx.fillStyle = '#f9d1a6';
+    ctx.fill();
+
+    for (let layer = 0; layer < 2; layer++) {
+        const step = layer ? 69 : 43;
+        const offset = scroll * (layer ? .31 : .13);
+        const first = Math.floor(offset / step);
+        for (let i = first; i < first + Math.ceil(width / step) + 2; i++) {
+            const x = i * step - offset;
+            const bottom = height * (layer ? .87 : .79);
+            const top = bottom - height * ((layer ? .16 : .18) + ((i * 73 + 19) % 11) * .014);
+            const w = step - (layer ? 10 : 4);
+            rect(x, top, w, bottom - top, layer ? '#111827' : '#27283a');
+            rect(x + 2, top - 4, w - 4, 4, layer ? '#283043' : '#353449');
+            for (let row = 0; top + 13 + row * 14 < bottom; row++) {
+                for (let col = 0; col < Math.floor(w / 9); col++) {
+                    const light = (i * 13 + row * 7 + col * 3) % 9;
+                    rect(x + 4 + col * 9, top + 10 + row * 14, 4, 6,
+                        light < 3 ? '#e5a46488' : light === 4 ? '#97b5e662' : '#080e1a77');
+                }
+            }
+        }
+    }
+    rect(0, height * .87, width, height * .13, '#0b111c');
+    rect(0, height * .875, width, 2, '#473b4b');
+    for (let i = 0; i < 8; i++) {
+        const x = i * 65 - (scroll * .5 % 65);
+        rect(x, height * .92, 24, 2, '#c4834b55');
+    }
+}
+
+function tower(x, top, h, cappedAtTop) {
+    const wall = ctx.createLinearGradient(x, 0, x + gateWidth, 0);
+    wall.addColorStop(0, '#3a4454');
+    wall.addColorStop(.15, '#1c2738');
+    wall.addColorStop(1, '#101725');
+    rect(x, top, gateWidth, h, wall);
+    rect(x + 3, top, 2, h, '#657183');
+    rect(x + gateWidth - 5, top, 2, h, '#333e52');
+    for (let yy = top + 14; yy < top + h - 7; yy += 17) {
+        for (let col = 0; col < 4; col++) {
+            rect(x + 10 + col * 12, yy, 6, 6, (Math.round(yy / 17) + col) % 5 < 2 ? '#f0a74f' : '#090e18');
+        }
+    }
+    const capY = cappedAtTop ? top : top + h - 5;
+    rect(x, capY, gateWidth, 5, '#ffc266');
+}
+
+function drawCar(x, yy, size, angle) {
+    ctx.save();
+    ctx.translate(x, yy);
+    ctx.rotate(angle);
+    const light = ctx.createRadialGradient(size * .32, 0, 2, size * .32, 0, size * .48);
+    light.addColorStop(0, '#ffb75552');
+    light.addColorStop(1, '#ffac2e00');
+    rect(size * -.16, size * -.48, size * .96, size * .96, light);
+    if (car.complete && car.naturalWidth) {
+        const h = size * car.naturalHeight / car.naturalWidth;
+        ctx.drawImage(car, -size / 2, -h / 2, size, h);
+    } else {
+        const s = size / 100;
+        ctx.scale(s, s);
+        ctx.fillStyle = '#333b48';
+        ctx.beginPath();
+        ctx.moveTo(-47, 10);
+        ctx.lineTo(-42, -7);
+        ctx.lineTo(-24, -23);
+        ctx.lineTo(13, -22);
+        ctx.lineTo(34, -8);
+        ctx.quadraticCurveTo(51, -5, 49, 16);
+        ctx.lineTo(-42, 16);
+        ctx.closePath();
+        ctx.fill();
+        rect(-24, -18, 38, 12, '#101b26');
+        rect(27, 1, 17, 7, '#ffc266');
+        for (const wheel of [-28, 29]) {
+            ctx.beginPath();
+            ctx.arc(wheel, 14, 10, 0, 2 * Math.PI);
+            ctx.fillStyle = '#101218';
+            ctx.fill();
+        }
+    }
+    ctx.restore();
+}
+
+function frame(time) {
+    if (previousTime === undefined) previousTime = time;
+    const dt = Math.min(.033, (time - previousTime) / 1000);
+    previousTime = time;
+    if (state === 'playing') update(dt);
+    if (state === 'menu') clock += dt;
+    ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+    city(state === 'menu' ? clock * 14 : distance);
+    if (state === 'menu') {
+        drawCar(width * .50, Math.min(height * .42, height - 235) + Math.sin(clock * 2) * 5, 282, 0);
+    } else {
+        for (const gate of gates) {
+            const halfGap = halfOpening(gate);
+            const topEnd = gate.center - halfGap;
+            const bottomStart = gate.center + halfGap;
+            tower(gate.x, 0, topEnd, false);
+            tower(gate.x, bottomStart, height - bottomStart, true);
+        }
+        drawCar(carX, y, 81, Math.min(.35, Math.max(-.22, velocity / 950)));
+    }
+    requestAnimationFrame(frame);
+}
+
+show('menu');
+requestAnimationFrame(frame);
