@@ -37,7 +37,10 @@ let best = Math.max(0, Number(readSetting(recordKey)) || 0);
 const savedCar = readSetting(carKey);
 let selectedCar = carOptions.find(option => option.dataset.car === savedCar) || carOptions[0];
 let musicEnabled = readSetting(musicKey) !== 'off';
-music.volume = .35;
+const musicVolume = .35;
+let musicShouldPlay = false;
+let musicFadeTimer;
+music.volume = 0;
 const cycleDuration = 48;
 let runTime = 0;
 let height = 800;
@@ -105,11 +108,27 @@ selectCar(selectedCar);
 function syncMusic() {
     musicToggle.setAttribute('aria-pressed', String(musicEnabled));
     musicToggle.textContent = musicEnabled ? 'Музыка вкл.' : 'Музыка выкл.';
-    if (musicEnabled && state === 'playing') {
-        music.play().catch(() => {});
-    } else {
-        music.pause();
-    }
+    const shouldPlay = musicEnabled && state === 'playing';
+    if (shouldPlay === musicShouldPlay) return;
+
+    musicShouldPlay = shouldPlay;
+    clearInterval(musicFadeTimer);
+    const from = music.volume;
+    const target = shouldPlay ? musicVolume : 0;
+    const duration = shouldPlay ? 380 : 720;
+    const start = performance.now();
+
+    if (shouldPlay && music.paused) music.play().catch(() => {});
+
+    musicFadeTimer = setInterval(() => {
+        const progress = Math.min(1, (performance.now() - start) / duration);
+        const eased = progress * progress * (3 - 2 * progress);
+        music.volume = from + (target - from) * eased;
+        if (progress === 1) {
+            clearInterval(musicFadeTimer);
+            if (!shouldPlay) music.pause();
+        }
+    }, 20);
 }
 
 musicToggle.addEventListener('click', () => {
