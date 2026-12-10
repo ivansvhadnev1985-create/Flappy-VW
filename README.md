@@ -8,6 +8,18 @@
 
 [Скачать Flappy VW 1.3 для Android](./Flappy-VW.apk?raw=true)
 
+## Windows 11
+
+[Скачать Flappy VW для Windows 11 (x64)](https://github.com/ivansvhadnev1985-create/Flappy-VW/releases/download/windows-v1.3.0/Flappy-VW-Windows-11-x64.zip)
+
+Распакуйте архив целиком и запустите `Flappy VW.exe`. Пробел или щелчок по игровому полю поднимает машину, Escape ставит заезд на паузу.
+
+Для сборки Windows-архива скачайте `electron-v45.7.0-win32-x64.zip` из [релиза Electron](https://github.com/electron/electron/releases/tag/v45.7.0) и запустите:
+
+```sh
+python desktop/build_windows.py electron-v45.7.0-win32-x64.zip Flappy-VW-Windows-11-x64.zip 911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82
+```
+
 ## Сборка APK
 
 Откройте корневую папку проекта в Android Studio с Android SDK 35. Выберите Gradle 8.9 и JDK 17 или 21. После синхронизации выберите **Build → Build Bundle(s) / APK(s) → Build APK(s)**. Из терминала с установленным Gradle 8.9 можно выполнить `gradle :app:assembleDebug`.

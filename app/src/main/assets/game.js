@@ -69,6 +69,7 @@ resize();
 
 function show(next) {
     state = next;
+    if (next === 'playing') action.blur();
     panel.hidden = next === 'playing';
     hud.hidden = next !== 'playing';
     menu.hidden = next === 'menu';
@@ -176,12 +177,13 @@ canvas.addEventListener('pointerdown', event => {
     if (event.isPrimary && event.button === 0 && state === 'playing') velocity = -322;
 });
 document.addEventListener('keydown', event => {
-    if (event.target instanceof HTMLButtonElement || event.repeat) return;
-    if (event.code === 'Space' && state === 'playing') {
+    if (event.repeat) return;
+    if (event.code === 'Escape') pause();
+    if (event.code === 'Space' && state === 'playing' &&
+        !(event.target instanceof HTMLButtonElement)) {
         event.preventDefault();
         velocity = -322;
     }
-    if (event.code === 'Escape') pause();
 });
 
 function halfOpening(gate) {
