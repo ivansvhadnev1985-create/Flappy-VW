@@ -2,9 +2,9 @@
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; overflow: hidden; background: #070a10; }
 body { display: grid; place-items: center; color: #f8f6f1; font-family: system-ui, sans-serif; }
-#game { position: relative; width: min(100%, 560px); height: 100%; overflow: hidden; touch-action: none; user-select: none; }
-canvas { display: block; width: 100%; height: 100%; }
-#panel { position: absolute; inset: auto 0 0; padding: 28px clamp(24px, 8vw, 46px) max(34px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, #090d17 27%); }
+#game { position: relative; width: min(100%, 560px); height: 100%; overflow: hidden; user-select: none; }
+canvas { touch-action: none; display: block; width: 100%; height: 100%; }
+#panel { position: absolute; inset: auto 0 0; padding: 28px clamp(16px, 6vw, 36px) max(28px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, #090d17 27%); }
 h1 { margin: 0; font-size: clamp(42px, 11vw, 68px); font-weight: 850; letter-spacing: -.075em; line-height: 1.05; }
 h1 em { color: #ffc266; font-style: normal; }
 p { color: #bcc7d6; margin: 12px 0 20px; max-width: 290px; line-height: 1.5; font-size: 15px; }
@@ -19,3 +19,16 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 #score { font-size: 40px; line-height: 1; text-shadow: 0 2px 6px #000; }
 #pause { width: 44px; height: 44px; color: white; background: #111827dd; pointer-events: auto; font-weight: 800; }
 @media (max-height: 490px) { #panel { padding-top: 12px; padding-bottom: 12px; } p { margin: 4px 0 8px; } }
+
+#garage { margin: 0 0 13px; }
+#car-name { margin-bottom: 7px; color: #e3e9f4; font-size: 13px; font-weight: 700; }
+.car-options { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.car-option { display: grid; place-items: center; min-width: 0; min-height: 48px; padding: 3px; border: 1px solid #293549; border-radius: 8px; background: #182232; }
+.car-option[aria-pressed="true"] { border-color: #ffc266; background: #3a3027; }
+.car-option img { width: 100%; height: 40px; object-fit: contain; pointer-events: none; }
+.record { padding: 6px 0 8px; }
+.record strong { margin-left: 6px; }
+#music-toggle { min-height: 44px; padding: 0 10px; background: #182232; color: #d3d9e3; font-size: 12px; font-weight: 700; }
+#music-toggle[aria-pressed="true"] { color: #ffc266; }
+#hud > div { background: #111827dd; padding: 8px 12px; border-radius: 12px; }
+#panel { max-height: 100%; overflow-y: auto; touch-action: pan-y; }

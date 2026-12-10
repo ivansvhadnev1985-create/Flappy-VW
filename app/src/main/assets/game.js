@@ -11,16 +11,35 @@ const recordLabel = document.querySelector('#record');
 const hud = document.querySelector('#hud');
 const action = document.querySelector('#action');
 const menu = document.querySelector('#menu');
-const car = new Image();
-car.src = 'car.webp';
+const garage = document.querySelector('#garage');
+const carName = document.querySelector('#car-name');
+const carOptions = [...document.querySelectorAll('.car-option')];
+const music = document.querySelector('#music');
+const musicToggle = document.querySelector('#music-toggle');
 
 const width = 400;
 const carX = 105;
 const gateWidth = 64;
 const maxDifficultyScore = 30;
 const recordKey = 'flappy-vw-record';
-let best = 0;
-try { best = Math.max(0, Number(localStorage.getItem(recordKey)) || 0); } catch {}
+const carKey = 'flappy-vw-car';
+const musicKey = 'flappy-vw-music';
+
+function readSetting(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+}
+
+function saveSetting(key, value) {
+    try { localStorage.setItem(key, value); } catch {}
+}
+
+let best = Math.max(0, Number(readSetting(recordKey)) || 0);
+const savedCar = readSetting(carKey);
+let selectedCar = carOptions.find(option => option.dataset.car === savedCar) || carOptions[0];
+let musicEnabled = readSetting(musicKey) !== 'off';
+music.volume = .35;
+const cycleDuration = 48;
+let runTime = 0;
 let height = 800;
 let state = 'menu';
 let y = height / 2;
@@ -50,6 +69,8 @@ function show(next) {
     panel.hidden = next === 'playing';
     hud.hidden = next !== 'playing';
     menu.hidden = next === 'menu';
+    garage.hidden = next !== 'menu';
+    syncMusic();
     recordLabel.textContent = best;
     if (next === 'menu') {
         title.innerHTML = 'Flappy <em>VW</em>';
@@ -66,6 +87,36 @@ function show(next) {
         endedAt = performance.now();
     }
 }
+
+function selectCar(option) {
+    selectedCar = option;
+    carName.textContent = option.getAttribute('aria-label');
+    for (const button of carOptions) button.setAttribute('aria-pressed', String(button === option));
+}
+
+for (const option of carOptions) {
+    option.addEventListener('click', () => {
+        selectCar(option);
+        saveSetting(carKey, option.dataset.car);
+    });
+}
+selectCar(selectedCar);
+
+function syncMusic() {
+    musicToggle.setAttribute('aria-pressed', String(musicEnabled));
+    musicToggle.textContent = musicEnabled ? 'Музыка вкл.' : 'Музыка выкл.';
+    if (musicEnabled && state === 'playing') {
+        music.play().catch(() => {});
+    } else {
+        music.pause();
+    }
+}
+
+musicToggle.addEventListener('click', () => {
+    musicEnabled = !musicEnabled;
+    saveSetting(musicKey, musicEnabled ? 'on' : 'off');
+    syncMusic();
+});
 
 function difficulty() {
     return Math.min(score, maxDifficultyScore) / maxDifficultyScore;
@@ -85,6 +136,7 @@ function start() {
     score = 0;
     scoreLabel.textContent = score;
     distance = 0;
+    runTime = 0;
     gates = [];
     addGate(width + 36);
     show('playing');
@@ -118,6 +170,7 @@ function halfOpening(gate) {
 }
 
 function update(dt) {
+    runTime += dt;
     const speed = 140 + 110 * difficulty();
     distance += speed * dt;
     velocity = Math.min(570, velocity + 820 * dt);
@@ -140,7 +193,7 @@ function update(dt) {
             scoreLabel.textContent = score;
             if (score > best) {
                 best = score;
-                try { localStorage.setItem(recordKey, String(best)); } catch {}
+                saveSetting(recordKey, String(best));
             }
         }
     }
@@ -155,29 +208,65 @@ function rect(x, yy, w, h, color) {
     ctx.fillRect(x, yy, w, h);
 }
 
-function city(scroll) {
+function daylightAt(elapsed) {
+    const wave = (1 - Math.cos(elapsed / cycleDuration * Math.PI * 2)) / 2;
+    const transition = Math.max(0, Math.min(1, (wave - .14) / .72));
+    return transition * transition * (3 - 2 * transition);
+}
+
+function blendColor(night, day, light) {
+    const channel = shift => {
+        const first = (night >> shift) & 255;
+        const second = (day >> shift) & 255;
+        return Math.round(first + (second - first) * light);
+    };
+    return 'rgb(' + channel(16) + ',' + channel(8) + ',' + channel(0) + ')';
+}
+
+function city(scroll, elapsed) {
+    const light = daylightAt(elapsed);
+    const twilight = 4 * light * (1 - light);
     const sky = ctx.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, '#080d1a');
-    sky.addColorStop(.58, '#232741');
-    sky.addColorStop(.83, '#50394c');
-    sky.addColorStop(1, '#101725');
+    sky.addColorStop(0, blendColor(0x080d1a, 0x438cc7, light));
+    sky.addColorStop(.58, blendColor(0x232741, 0xa2d3e2, light));
+    sky.addColorStop(.76, blendColor(0x34304a, 0xe9d2bc, light));
+    sky.addColorStop(.83, blendColor(0x50394c, 0xf6d8b1, light));
+    sky.addColorStop(1, blendColor(0x101725, 0x7d8f9f, light));
     rect(0, 0, width, height, sky);
 
+    ctx.save();
+    ctx.globalAlpha = 1 - light;
     for (let i = 0; i < 53; i++) {
         const x = (i * 73.11) % width;
         const yy = ((i * 31.7) % 211) * height / 620;
         rect(x, yy, i % 8 === 0 ? 2 : 1, 1, i % 3 ? '#7886aa55' : '#c9d1e8aa');
     }
-    const glow = ctx.createRadialGradient(295, height * .21, 12, 295, height * .21, 66);
-    glow.addColorStop(0, '#ffd9a23c');
-    glow.addColorStop(1, '#ffd9a200');
-    rect(229, height * .21 - 66, 132, 132, glow);
     ctx.beginPath();
-    ctx.arc(295, height * .21, 19, 0, 2 * Math.PI);
-    ctx.fillStyle = '#f9d1a6';
+    ctx.arc(295, height * .21, 17, 0, 2 * Math.PI);
+    ctx.fillStyle = '#e6d9cd';
     ctx.fill();
+    ctx.globalAlpha = light;
+    const sunX = 105 + elapsed % cycleDuration / cycleDuration * 155;
+    const sunY = height * (.30 - light * .14);
+    const glow = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 66);
+    glow.addColorStop(0, '#ffe6ad99');
+    glow.addColorStop(1, '#ffe6ad00');
+    rect(sunX - 66, sunY - 66, 132, 132, glow);
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 19, 0, 2 * Math.PI);
+    ctx.fillStyle = '#ffeac2';
+    ctx.fill();
+    ctx.restore();
+    if (twilight > 0) rect(0, 0, width, height, 'rgba(255,132,88,' + twilight * .20 + ')');
 
     for (let layer = 0; layer < 2; layer++) {
+        const walls = layer ? blendColor(0x111827, 0x576a7a, light) : blendColor(0x27283a, 0x8c9fad, light);
+        const roofs = layer ? blendColor(0x283043, 0x71879a, light) : blendColor(0x353449, 0xa3b3bf, light);
+        const windows = [
+            blendColor(0x8b684b, 0xacc4d0, light),
+            blendColor(0x525d78, 0x91afc0, light),
+            blendColor(0x13182a, 0x4b6579, light)
+        ];
         const step = layer ? 69 : 43;
         const offset = scroll * (layer ? .31 : .13);
         const first = Math.floor(offset / step);
@@ -186,18 +275,18 @@ function city(scroll) {
             const bottom = height * (layer ? .87 : .79);
             const top = bottom - height * ((layer ? .16 : .18) + ((i * 73 + 19) % 11) * .014);
             const w = step - (layer ? 10 : 4);
-            rect(x, top, w, bottom - top, layer ? '#111827' : '#27283a');
-            rect(x + 2, top - 4, w - 4, 4, layer ? '#283043' : '#353449');
+            rect(x, top, w, bottom - top, walls);
+            rect(x + 2, top - 4, w - 4, 4, roofs);
             for (let row = 0; top + 13 + row * 14 < bottom; row++) {
                 for (let col = 0; col < Math.floor(w / 9); col++) {
                     const light = (i * 13 + row * 7 + col * 3) % 9;
                     rect(x + 4 + col * 9, top + 10 + row * 14, 4, 6,
-                        light < 3 ? '#e5a46488' : light === 4 ? '#97b5e662' : '#080e1a77');
+                        windows[light < 3 ? 0 : light === 4 ? 1 : 2]);
                 }
             }
         }
     }
-    rect(0, height * .87, width, height * .13, '#0b111c');
+    rect(0, height * .87, width, height * .13, blendColor(0x0b111c, 0x343f4d, light));
     rect(0, height * .875, width, 2, '#473b4b');
     for (let i = 0; i < 8; i++) {
         const x = i * 65 - (scroll * .5 % 65);
@@ -230,6 +319,7 @@ function drawCar(x, yy, size, angle) {
     light.addColorStop(0, '#ffb75552');
     light.addColorStop(1, '#ffac2e00');
     rect(size * -.16, size * -.48, size * .96, size * .96, light);
+    const car = selectedCar.querySelector('img');
     if (car.complete && car.naturalWidth) {
         const h = size * car.naturalHeight / car.naturalWidth;
         ctx.drawImage(car, -size / 2, -h / 2, size, h);
@@ -266,9 +356,11 @@ function frame(time) {
     if (state === 'playing') update(dt);
     if (state === 'menu') clock += dt;
     ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
-    city(state === 'menu' ? clock * 14 : distance);
+    city(state === 'menu' ? clock * 14 : distance, state === 'menu' ? 0 : runTime);
     if (state === 'menu') {
-        drawCar(width * .50, Math.min(height * .42, height - 235) + Math.sin(clock * 2) * 5, 282, 0);
+        const skySpace = panel.offsetTop / game.clientHeight * height;
+        const previewSize = Math.min(282, Math.max(55, skySpace * 1.06));
+        drawCar(width * .50, skySpace * .59 + Math.sin(clock * 2) * 5, previewSize, 0);
     } else {
         for (const gate of gates) {
             const halfGap = halfOpening(gate);

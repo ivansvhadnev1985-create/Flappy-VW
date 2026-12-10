@@ -15,10 +15,24 @@
     <div><small>СЧЁТ</small><strong id="score">0</strong></div>
     <button id="pause" aria-label="Пауза">Ⅱ</button>
   </div>
+  <audio id="music" src="night-drive.ogg" preload="auto" loop></audio>
   <section id="panel" aria-labelledby="title">
     <h1 id="title">Flappy <em>VW</em></h1>
     <p id="subtitle">Коснись экрана, чтобы взлететь. Лети между башнями.</p>
-    <div class="record">РЕКОРД <strong id="record">0</strong></div>
+    <div id="garage">
+      <div id="car-name" aria-live="polite">Volkswagen</div>
+      <div class="car-options" role="group" aria-label="Выбор машины">
+        <button type="button" class="car-option" data-car="vw" aria-label="Volkswagen" aria-pressed="true"><img src="car.webp" alt=""></button>
+        <button type="button" class="car-option" data-car="dodge" aria-label="Чёрный Dodge Challenger" aria-pressed="false"><img src="dodge.webp" alt=""></button>
+        <button type="button" class="car-option" data-car="coupe" aria-label="Красное спорткупе" aria-pressed="false"><img src="coupe.webp" alt=""></button>
+        <button type="button" class="car-option" data-car="rally" aria-label="Раллийный хэтчбек" aria-pressed="false"><img src="rally.webp" alt=""></button>
+        <button type="button" class="car-option" data-car="pickup" aria-label="Зелёный ретропикап" aria-pressed="false"><img src="pickup.webp" alt=""></button>
+      </div>
+    </div>
+    <div class="record">
+      <div>РЕКОРД <strong id="record">0</strong></div>
+      <button id="music-toggle" type="button" aria-label="Фоновая музыка" aria-pressed="true">Музыка вкл.</button>
+    </div>
     <button id="action">Играть <span aria-hidden="true">→</span></button>
     <button id="menu" hidden>Главное меню</button>
   </section>
